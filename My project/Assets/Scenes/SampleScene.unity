@@ -164,7 +164,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: c7c1c3e1bcf8d6c42ae08fd0ad17438b, type: 2}
+  - {fileID: 2100000, guid: f8858567e18078b4aa7caed7d1b5b235, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -220,10 +220,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 28734509}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c3f9c19cefc78c44e9fe2f479d5a7969, type: 3}
+  m_Script: {fileID: 11500000, guid: 41e83cbee10349b4aa03986e03867bb8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GlassRingErase
-  targetMaterial: {fileID: 2100000, guid: c7c1c3e1bcf8d6c42ae08fd0ad17438b, type: 2}
+  targetMaterial: {fileID: 2100000, guid: f8858567e18078b4aa7caed7d1b5b235, type: 2}
   maskResolution: 1024
   eraseWidth: 20
   resetOnRKey: 1
