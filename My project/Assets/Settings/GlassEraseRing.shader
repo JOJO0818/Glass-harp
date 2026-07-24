@@ -5,13 +5,11 @@ Shader "Custom/GlassEraseRing"
         [HDR]
         _MainColor("Main Color", Color) = (1,1,1,1)
 
-        [MainTexture]
-        _MainTex("Main Tex", 2D) = "white" {}
-
         _AngleMask("Angle Mask", 2D) = "black" {}
 
-        _CircleRadius("Circle Radius", Float) = 0.8
-        _CircleWidth("Circle Width", Float) = 0.15
+        _CircleRadius("Circle Radius", Float) = 0.6
+        _CircleWidth("Circle Width", Float) = 0.4
+        _EdgeBlur("Edge Blur", Float) = 0.01
     }
 
     SubShader
@@ -29,6 +27,12 @@ Shader "Custom/GlassEraseRing"
 
         Pass
         {
+            Name "GlassEraseRing"
+            Tags
+            {
+                "LightMode"="UniversalForward"
+            }
+
             HLSLPROGRAM
 
             #pragma vertex vert
@@ -48,19 +52,16 @@ Shader "Custom/GlassEraseRing"
                 float2 uv : TEXCOORD0;
             };
 
-            TEXTURE2D(_MainTex);
-            SAMPLER(sampler_MainTex);
-
             TEXTURE2D(_AngleMask);
             SAMPLER(sampler_AngleMask);
 
             CBUFFER_START(UnityPerMaterial)
 
                 half4 _MainColor;
-                float4 _MainTex_ST;
 
                 float _CircleRadius;
                 float _CircleWidth;
+                float _EdgeBlur;
 
             CBUFFER_END
 
@@ -69,76 +70,64 @@ Shader "Custom/GlassEraseRing"
                 Varyings OUT;
 
                 OUT.positionHCS =
-                    TransformObjectToHClip(IN.positionOS.xyz);
+                    TransformObjectToHClip(
+                        IN.positionOS.xyz
+                    );
 
                 OUT.uv =
-                    TRANSFORM_TEX(IN.uv, _MainTex);
+                    IN.uv;
 
                 return OUT;
             }
 
             half4 frag(Varyings IN) : SV_Target
             {
-                half4 color =
-                    SAMPLE_TEXTURE2D(
-                        _MainTex,
-                        sampler_MainTex,
-                        IN.uv
-                    ) * _MainColor;
-
-                // 中心基準UV
                 float2 uv =
                     IN.uv * 2.0 - 1.0;
 
-                // 中心からの距離
                 float dist =
                     length(uv);
 
-                // リングサイズ
+                float halfWidth =
+                    _CircleWidth * 0.5;
+
                 float inner =
-                    _CircleRadius - (_CircleWidth * 0.5);
+                    _CircleRadius - halfWidth;
 
                 float outer =
-                    _CircleRadius + (_CircleWidth * 0.5);
+                    _CircleRadius + halfWidth;
 
-                // 境界ぼかし
-                float blur = 0.01;
-
-                // 外側
                 float outerMask =
-                    smoothstep(
-                        outer + blur,
-                        outer - blur,
+                    1.0 - smoothstep(
+                        outer - _EdgeBlur,
+                        outer + _EdgeBlur,
                         dist
                     );
 
-                // 内側
                 float innerMask =
                     smoothstep(
-                        inner + blur,
-                        inner - blur,
+                        inner - _EdgeBlur,
+                        inner + _EdgeBlur,
                         dist
                     );
 
-                // リング生成
                 float ring =
-                    outerMask - innerMask;
+                    outerMask * innerMask;
 
-                // 角度取得
                 float angle =
-                    atan2(uv.y, uv.x);
+                    atan2(
+                        uv.y,
+                        uv.x
+                    );
 
-                // 0～2PI
-                if (angle < 0)
+                if (angle < 0.0)
                 {
                     angle += 6.2831853;
                 }
 
-                // 0～1
                 float angleUV =
                     angle / 6.2831853;
 
-                // 消去マスク
                 float erased =
                     SAMPLE_TEXTURE2D(
                         _AngleMask,
@@ -146,11 +135,12 @@ Shader "Custom/GlassEraseRing"
                         float2(angleUV, 0.5)
                     ).r;
 
-                // 消去適用
-                ring *= (1.0 - erased);
+                ring *= 1.0 - erased;
 
-                // アルファ
-                color.a *= ring;
+                half4 color =
+                    _MainColor;
+
+                //color.a *= ring;
 
                 return color;
             }

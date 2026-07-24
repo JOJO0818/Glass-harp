@@ -19,24 +19,23 @@ public class GlassEraseRing : MonoBehaviour
 
     void Start()
     {
-        // 1次元マスク生成
+        if (targetMaterial == null)
+        {
+            Renderer renderer = GetComponent<Renderer>();
+
+            if (renderer != null)
+            {
+                targetMaterial = renderer.material;
+            }
+        }
+
         angleMask =
             new Texture2D(
                 maskResolution,
                 1,
-                TextureFormat.RFloat,
+                TextureFormat.R8,
                 false
             );
-
-        // 全部黒
-        for (int x = 0; x < maskResolution; x++)
-        {
-            angleMask.SetPixel(
-                x,
-                0,
-                Color.black
-            );
-        }
 
         angleMask.wrapMode =
             TextureWrapMode.Repeat;
@@ -44,68 +43,75 @@ public class GlassEraseRing : MonoBehaviour
         angleMask.filterMode =
             FilterMode.Bilinear;
 
+        ResetMaskPixels();
+
         angleMask.Apply();
 
-        // Materialへ設定
-        targetMaterial.SetTexture(
-            "_AngleMask",
-            angleMask
-        );
+        if (targetMaterial != null)
+        {
+            targetMaterial.SetTexture(
+                "_AngleMask",
+                angleMask
+            );
+        }
+        else
+        {
+            Debug.LogError(
+                "targetMaterial が設定されていません。Quad と同じ GameObject に付けるか、Material を指定してください。"
+            );
+        }
     }
 
     void Update()
     {
+        if (angleMask == null)
+            return;
+
         if (Mouse.current == null)
             return;
 
-        // 左クリック中
         if (Mouse.current.leftButton.isPressed)
         {
             Vector2 mousePos =
                 Mouse.current.position.ReadValue();
 
-            // 画面中心
             Vector2 center =
                 new Vector2(
                     Screen.width * 0.5f,
                     Screen.height * 0.5f
                 );
 
-            // 中心→マウス方向
             Vector2 dir =
-                (mousePos - center).normalized;
+                mousePos - center;
 
-            // ★ 修正済み角度
+            if (dir.sqrMagnitude < 0.001f)
+                return;
+
+            dir.Normalize();
+
             float angle =
-                Mathf.Atan2(-dir.y, -dir.x);
+                Mathf.Atan2(
+                    dir.y,
+                    dir.x
+                );
 
-            // 0～2PI
-            if (angle < 0)
+            if (angle < 0f)
             {
                 angle += Mathf.PI * 2f;
             }
 
-            // 0～1
             float angle01 =
                 angle / (Mathf.PI * 2f);
 
-            // マスク座標
             int pixel =
                 Mathf.RoundToInt(
-                    angle01 * maskResolution
+                    angle01 * (maskResolution - 1)
                 );
 
-            // 横幅付きで消す
             for (int i = -eraseWidth; i <= eraseWidth; i++)
             {
-                int px = pixel + i;
-
-                // ループ
-                if (px < 0)
-                    px += maskResolution;
-
-                if (px >= maskResolution)
-                    px -= maskResolution;
+                int px =
+                    (pixel + i + maskResolution) % maskResolution;
 
                 angleMask.SetPixel(
                     px,
@@ -117,8 +123,8 @@ public class GlassEraseRing : MonoBehaviour
             angleMask.Apply();
         }
 
-        // Rキーでリセット
         if (resetOnRKey &&
+            Keyboard.current != null &&
             Keyboard.current.rKey.wasPressedThisFrame)
         {
             ResetMask();
@@ -126,6 +132,13 @@ public class GlassEraseRing : MonoBehaviour
     }
 
     void ResetMask()
+    {
+        ResetMaskPixels();
+
+        angleMask.Apply();
+    }
+
+    void ResetMaskPixels()
     {
         for (int x = 0; x < maskResolution; x++)
         {
@@ -135,7 +148,5 @@ public class GlassEraseRing : MonoBehaviour
                 Color.black
             );
         }
-
-        angleMask.Apply();
     }
 }
